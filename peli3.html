@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Pizza Tower HTML</title>
+    <style>
+        body { margin: 0; background: #222; overflow: hidden; font-family: 'Courier New', Courier, monospace; }
+        canvas { display: block; background: #3c233d; border: 4px solid #f8ad43; margin: auto; }
+        #ui { position: absolute; top: 20px; left: 20px; color: #f8ad43; font-size: 24px; text-shadow: 2px 2px #000; }
+    </style>
+</head>
+<body>
+    <div id="ui">MACH: <span id="machCount">0</span></div>
+    <canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const machUI = document.getElementById('machCount');
+
+canvas.width = 800;
+canvas.height = 400;
+
+const player = {
+    x: 100, y: 300,
+    w: 40, h: 60,
+    vx: 0, vy: 0,
+    speed: 0.8,
+    maxWalk: 5,
+    maxMach: 15,
+    friction: 0.92,
+    gravity: 0.6,
+    jump: -12,
+    grounded: false,
+    mach: 0,
+    direction: 1 // 1 for right, -1 for left
+};
+
+const keys = {};
+window.onkeydown = (e) => keys[e.code] = true;
+window.onkeyup = (e) => keys[e.code] = false;
+
+function update() {
+    // 1. Horizontal Movement & Mach System
+    if (keys['ArrowRight'] || keys['KeyD']) {
+        player.vx += player.speed;
+        player.direction = 1;
+    } else if (keys['ArrowLeft'] || keys['KeyA']) {
+        player.vx -= player.speed;
+        player.direction = -1;
+    } else {
+        player.vx *= player.friction; // Slow down when not pressing keys
+    }
+
+    // Calculate Mach Level based on absolute horizontal velocity
+    let absVX = Math.abs(player.vx);
+    if (absVX > 10) player.mach = 3;
+    else if (absVX > 7) player.mach = 2;
+    else if (absVX > 3) player.mach = 1;
+    else player.mach = 0;
+
+    machUI.innerText = player.mach;
+
+    // 2. Vertical Movement
+    if ((keys['ArrowUp'] || keys['Space'] || keys['KeyW']) && player.grounded) {
+        player.vy = player.jump;
+        player.grounded = false;
+    }
+    
+    player.vy += player.gravity;
+    player.x += player.vx;
+    player.y += player.vy;
+
+    // 3. Simple Floor Collision
+    if (player.y + player.h > canvas.height - 40) {
+        player.y = canvas.height - 40 - player.h;
+        player.vy = 0;
+        player.grounded = true;
+    }
+
+    // 4. Wrap Around Borders
+    if (player.x > canvas.width) player.x = -player.w;
+    if (player.x < -player.w) player.x = canvas.width;
+
+    draw();
+    requestAnimationFrame(update);
+}
+
+function draw() {
+    // Clear with a slight trail effect
+    ctx.fillStyle = "rgba(60, 35, 61, 0.4)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw Floor
+    ctx.fillStyle = "#261526";
+    ctx.fillRect(0, canvas.height - 40, canvas.width, 40);
+
+    // Draw Player (The "Chef")
+    ctx.save();
+    ctx.translate(player.x + player.w/2, player.y + player.h/2);
+    
+    // Squash and Stretch based on velocity
+    let stretch = 1 + (Math.abs(player.vx) * 0.05);
+    let squash = 1 / stretch;
+    ctx.scale(stretch * player.direction, squash);
+
+    // Chef body (Yellowish/White)
+    ctx.fillStyle = player.mach > 2 ? '#ff0000' : '#ffffff'; // Turns red at Mach 3
+    ctx.fillRect(-player.w/2, -player.h/2, player.w, player.h);
+    
+    // Hat
+    ctx.fillStyle = '#f8ad43';
+    ctx.fillRect(-player.w/2, -player.h/2 - 15, player.w, 15);
+
+    ctx.restore();
+
+    // Mach Particles (Visual flair)
+    if (player.mach >= 2) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+        ctx.fillRect(player.x - (player.vx * 2), player.y + 10, 10, 10);
+    }
+}
+
+update();
+</script>
+</body>
+</html>
+<style>
+    #hud-container {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        width: 200px;
+    }
+    #mach-label {
+        color: #fff;
+        font-weight: bold;
+        font-style: italic;
+        margin-bottom: 5px;
+        text-shadow: 2px 2px #f8ad43;
+    }
+    #meter-bg {
+        width: 100%;
+        height: 20px;
+        background: #261526;
+        border: 3px solid #f8ad43;
+        position: relative;
+        overflow: hidden;
+    }
+    #meter-fill {
+        height: 100%;
+        width: 0%;
+        transition: width 0.1s ease-out;
+    }
+</style>
+
+<div id="hud-container">
+    <div id="mach-label">MACH 0</div>
+    <div id="meter-bg">
+        <div id="meter-fill"></div>
+    </div>
+</div>
